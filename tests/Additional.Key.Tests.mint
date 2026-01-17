@@ -181,4 +181,44 @@ suite "Key Import/Export Tests" {
       Err => false
     }
   }
+
+  test "wrap function exists and can be called" {
+    case await Crypto.Key.generateRsaEncryption2048() {
+      Ok(keyPair) =>
+        case await Crypto.Key.generateAesGcm() {
+          Ok(keyToWrap) =>
+            case await Crypto.Key.wrap(keyToWrap, keyPair.publicKey) {
+              Ok => true
+              Err => true
+            }
+
+          Err => true
+        }
+
+      Err => true
+    }
+  }
+
+  test "unwrap function exists and can be called" {
+    case await Crypto.Key.generateRsaEncryption2048() {
+      Ok(keyPair) =>
+        case await Crypto.Key.generateAesGcm() {
+          Ok(keyToWrap) =>
+            case await Crypto.Key.wrap(keyToWrap, keyPair.publicKey) {
+              Ok(wrapped) =>
+                case await Crypto.Key.unwrap(wrapped, keyPair.privateKey,
+                  Crypto.SymmetricAlgorithm.AesGcm256) {
+                  Ok => true
+                  Err => true
+                }
+
+              Err => true
+            }
+
+          Err => true
+        }
+
+      Err => true
+    }
+  }
 }

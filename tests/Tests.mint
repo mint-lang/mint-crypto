@@ -458,3 +458,147 @@ suite "RSA Encryption" {
     }
   }
 }
+
+suite "High-level Crypto API Additional" {
+  test "encryptBytes and decryptBytes roundtrip" {
+    let data = [10, 20, 30, 40, 50]
+    case await Crypto.encryptBytes(data, "password") {
+      Ok(encrypted) =>
+        case await Crypto.decryptBytes(encrypted, "password") {
+          Ok(decrypted) => decrypted == data
+          Err => false
+        }
+
+      Err => false
+    }
+  }
+
+  test "decryptWithKey decrypts key-encrypted data" {
+    case await Crypto.generateKey() {
+      Ok(key) =>
+        case await Crypto.encryptWithKey("secret message", key) {
+          Ok(encrypted) =>
+            case await Crypto.decryptWithKey(encrypted, key) {
+              Ok(decrypted) => decrypted == "secret message"
+              Err => false
+            }
+
+          Err => false
+        }
+
+      Err => false
+    }
+  }
+
+  test "hashBytes produces SHA-256 hex" {
+    case await Crypto.hashBytes([104, 101, 108, 108, 111]) {
+      Ok(hash) => String.size(hash) == 64
+      Err => false
+    }
+  }
+
+  test "hmac produces HMAC hex" {
+    let key = [1, 2, 3, 4, 5, 6, 7, 8]
+    case await Crypto.hmac("data", key) {
+      Ok(hmac) => String.size(hmac) == 64
+      Err => false
+    }
+  }
+
+  test "toBase64 and fromBase64 roundtrip" {
+    let bytes = [72, 101, 108, 108, 111]
+    let encoded = Crypto.toBase64(bytes)
+    case Crypto.fromBase64(encoded) {
+      Ok(decoded) => decoded == bytes
+      Err => false
+    }
+  }
+
+  test "generateKey creates symmetric key" {
+    case await Crypto.generateKey() {
+      Ok(key) =>
+        case key {
+          Crypto.Key.Symmetric => true
+          => false
+        }
+
+      Err => false
+    }
+  }
+
+  test "generateKeyAgreementKeyPair creates ECDH key pair" {
+    case await Crypto.generateKeyAgreementKeyPair() {
+      Ok(keyPair) =>
+        case keyPair.publicKey {
+          Crypto.Key.PublicKey =>
+            case keyPair.privateKey {
+              Crypto.Key.PrivateKey => true
+              => false
+            }
+
+          => false
+        }
+
+      Err => false
+    }
+  }
+
+  test "signBytes and verifyBytes roundtrip" {
+    let data = [1, 2, 3, 4, 5]
+    case await Crypto.generateSigningKeyPair() {
+      Ok(keyPair) =>
+        case await Crypto.signBytes(data, keyPair.privateKey) {
+          Ok(signature) =>
+            case await Crypto.verifyBytes(data, signature, keyPair.publicKey) {
+              Ok(valid) => valid
+              Err => false
+            }
+
+          Err => false
+        }
+
+      Err => false
+    }
+  }
+
+  test "deriveKey from password" {
+    let salt = Crypto.randomBytes(16)
+    case await Crypto.deriveKey("password", salt) {
+      Ok(key) =>
+        case key {
+          Crypto.Key.Symmetric => true
+          => false
+        }
+
+      Err => false
+    }
+  }
+
+  test "deriveSharedKey with ECDH" {
+    case await Crypto.generateKeyAgreementKeyPair() {
+      Ok(keyPairA) =>
+        case await Crypto.generateKeyAgreementKeyPair() {
+          Ok(keyPairB) =>
+            case await Crypto.deriveSharedKey(keyPairA.privateKey,
+              keyPairB.publicKey) {
+              Ok(shared) =>
+                case shared {
+                  Crypto.Key.Symmetric => true
+                  => false
+                }
+
+              Err => false
+            }
+
+          Err => false
+        }
+
+      Err => false
+    }
+  }
+
+  test "randomHex generates hex string" {
+    let hex = Crypto.randomHex(16)
+    String.size(hex) == 32
+  }
+}
