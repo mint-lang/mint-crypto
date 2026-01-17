@@ -1,0 +1,9 @@
+{
+  "name": "crypto",
+  "source-directories": [
+    "source"
+  ],
+  "test-directories": [
+    "tests"
+  ]
+}
